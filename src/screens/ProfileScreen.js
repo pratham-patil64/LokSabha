@@ -32,10 +32,21 @@ export default function ProfileScreen({ navigation }) {
 
   // Fetch user-specific data from Firestore
   useEffect(() => {
+    // --- FIX START ---
+    // If there is no user, clear all related state and stop the effect.
+    // This prevents a crash on logout when the user object becomes null.
     if (!user?.uid) {
+      setMyComplaints([]);
+      setMyPosts([]);
+      setStats({ filed: 0, resolved: 0, points: 0 });
+      setLevel({ number: 1, title: 'Civic Starter' });
       setLoading(false);
-      return;
+      return; // Stop execution of the hook.
     }
+    // --- FIX END ---
+
+    // Set loading to true when we start fetching data for a valid user
+    setLoading(true);
 
     // --- 1. Fetch Complaints and Calculate Stats ---
     const complaintsQuery = query(

@@ -10,7 +10,7 @@ import {
   Alert,
   ActivityIndicator,
   Platform,
-  FlatList // FIX: Import FlatList for performance
+  FlatList
 } from 'react-native';
 import { 
   Calendar, 
@@ -25,7 +25,7 @@ import {
 import { db } from '../../firebase';
 import { AuthContext } from '../context/AuthContext';
 import { collection, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, arrayUnion } from 'firebase/firestore';
-import DateTimePicker from '@react-native-community/datetimepicker'; // FIX: Re-added the necessary import
+import DateTimePicker from '@react-native-community/datetimepicker';
 
 export default function EventsScreen({ navigation }) {
   const { user } = useContext(AuthContext);
@@ -56,6 +56,12 @@ export default function EventsScreen({ navigation }) {
   }, []);
 
   const handleCreateEvent = async () => {
+    // FIX: Add guard clause to prevent logged-out users from creating events.
+    if (!user) {
+      Alert.alert('Authentication Required', 'You need to be logged in to create an event.');
+      return;
+    }
+
     if (!eventName.trim() || !description.trim() || !capacity.trim() || !contact.trim() || !venue.trim()) {
       Alert.alert('Missing Fields', 'Please fill out all required fields.');
       return;
@@ -99,6 +105,12 @@ export default function EventsScreen({ navigation }) {
   };
 
   const handleJoinEvent = async (event) => {
+    // FIX: Add guard clause to prevent logged-out users from joining events.
+    if (!user) {
+      Alert.alert('Authentication Required', 'You need to be logged in to join an event.');
+      return;
+    }
+
     if (event.participants?.includes(user.uid)) {
       Alert.alert("Already Joined", "You are already a participant in this event.");
       return;
@@ -140,12 +152,12 @@ export default function EventsScreen({ navigation }) {
   };
 
   const getCategoryStyle = (category) => {
-  switch (category?.toLowerCase()) {
-    case 'cleanup': return { emoji: '🧹' };      // FIX: Replaced with standard emoji
-    case 'plantation': return { emoji: '🌳' };  // FIX: Replaced with standard emoji
-    default: return { emoji: '🎉' };        // FIX: Replaced with standard emoji
-  }
-};
+    switch (category?.toLowerCase()) {
+      case 'cleanup': return { emoji: '🗑️' };
+      case 'plantation': return { emoji: '🌳' };
+      default: return { emoji: '🎉' };
+    }
+  };
   
   if (loading) {
     return (
@@ -160,7 +172,8 @@ export default function EventsScreen({ navigation }) {
     const participantCount = item.participants?.length || 0;
     const progress = (participantCount / item.capacity) * 100;
     const isFull = participantCount >= item.capacity;
-    const hasJoined = item.participants?.includes(user.uid);
+    // FIX: Use optional chaining (?.) to prevent crash if user is null.
+    const hasJoined = item.participants?.includes(user?.uid);
     const categoryStyle = getCategoryStyle(item.genre);
 
     return (
@@ -189,7 +202,6 @@ export default function EventsScreen({ navigation }) {
       </View>
     );
   };
-
 
   return (
     <View style={styles.container}>
@@ -223,11 +235,79 @@ export default function EventsScreen({ navigation }) {
               </TouchableOpacity>
             </View>
         </View>
+        <View style={styles.eventsSection}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Community Events</Text>
+            </View>
+            {events.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Calendar size={64} color="#D1D5DB" />
+                <Text style={styles.emptyStateTitle}>No Events Yet</Text>
+                <Text style={styles.emptyStateMessage}>Be the first to create an initiative for your community.</Text>
+                <TouchableOpacity style={styles.emptyStateButton} onPress={() => setCreateModalVisible(true)}>
+                  <Text style={styles.emptyStateButtonText}>Create First Event</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={styles.eventsGrid}>
+                {events.map((event) => {
+                  const categoryStyle = getCategoryStyle(event.genre);
+                  const participantCount = event.participants?.length || 0;
+                  const progress = (participantCount / event.capacity) * 100;
+                  // FIX: Use optional chaining (?.) to prevent crash if user is null.
+                  const isUserJoined = event.participants?.includes(user?.uid);
+                  const isCreator = event.creatorId === user?.uid;
+                  
+                  return (
+                    <View key={event.id} style={styles.eventCard}>
+                      <View style={styles.eventCardHeader}>
+                        <View style={styles.eventTypeContainer}>
+                          <View style={styles.eventTypeIcon}>
+                            <Text style={styles.eventEmoji}>{categoryStyle.emoji}</Text>
+                          </View>
+                          <Text style={styles.eventType}>{event.genre} Drive</Text>
+                        </View>
+                        {isCreator && (
+                          <View style={styles.creatorBadge}>
+                            <Star size={12} color="#F59E0B" />
+                            <Text style={styles.creatorText}>Your Event</Text>
+                          </View>
+                        )}
+                      </View>
+                      <View style={styles.eventContent}>
+                        <Text style={styles.eventTitle} numberOfLines={2}>{event.name}</Text>
+                        <View style={styles.eventMetaContainer}>
+                          <View style={styles.eventMetaItem}>
+                            <Calendar size={14} color="#6B7280" />
+                            <Text style={styles.eventMetaText}>{formatEventTimestamp(event.eventTimestamp)}</Text>
+                          </View>
+                          <View style={styles.eventMetaItem}>
+                            <MapPin size={14} color="#6B7280" />
+                            <Text style={styles.eventMetaText}>{event.venue}</Text>
+                          </View>
+                        </View>
+                      </View>
+                      <View style={styles.participantsSection}>
+                        <View style={styles.participantsInfo}>
+                          <View style={styles.participantsCount}>
+                            <Users size={16} color="#6B7280" />
+                            <Text style={styles.participantsText}>{participantCount} / {event.capacity} joined</Text>
+                          </View>
+                        </View>
+                        <View style={styles.progressBarContainer}>
+                          <View style={[styles.progressBar, { width: `${Math.min(progress, 100)}%` }]}/>
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </View>
       </ScrollView>
 
       {/* Create Event Modal */}
       <Modal visible={createModalVisible} animationType="slide" transparent={true}>
-         {/* ... (Modal content remains largely the same, with corrected layout) ... */}
         <View style={styles.modalOverlay}>
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
@@ -250,22 +330,22 @@ export default function EventsScreen({ navigation }) {
               </View>
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Event Type *</Text>
-                 <View style={styles.genreSelector}>
+                  <View style={styles.genreSelector}>
                   <TouchableOpacity style={[styles.genreOption, genre === 'Cleanup' && styles.genreOptionSelected]} onPress={() => setGenre('Cleanup')}>
-                     <Text style={styles.genreEmoji}>🧹</Text>
-                     <View>
-                       <Text style={[styles.genreLabel, genre === 'Cleanup' && styles.genreLabelSelected]}>Cleanup Drive</Text>
-                       <Text style={styles.genreDescription}>Clean public spaces</Text>
-                     </View>
+                      <Text style={styles.genreEmoji}>🗑️</Text>
+                      <View>
+                        <Text style={[styles.genreLabel, genre === 'Cleanup' && styles.genreLabelSelected]}>Cleanup Drive</Text>
+                        <Text style={styles.genreDescription}>Clean public spaces</Text>
+                      </View>
                   </TouchableOpacity>
                   <TouchableOpacity style={[styles.genreOption, genre === 'Plantation' && styles.genreOptionSelected]} onPress={() => setGenre('Plantation')}>
-                     <Text style={styles.genreEmoji}>🌱</Text>
-                     <View>
-                       <Text style={[styles.genreLabel, genre === 'Plantation' && styles.genreLabelSelected]}>Tree Plantation</Text>
-                       <Text style={styles.genreDescription}>Plant trees & greenery</Text>
-                     </View>
+                      <Text style={styles.genreEmoji}>🌳</Text>
+                      <View>
+                        <Text style={[styles.genreLabel, genre === 'Plantation' && styles.genreLabelSelected]}>Tree Plantation</Text>
+                        <Text style={styles.genreDescription}>Plant trees & greenery</Text>
+                      </View>
                   </TouchableOpacity>
-                 </View>
+                  </View>
               </View>
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Date & Time *</Text>
@@ -304,7 +384,6 @@ export default function EventsScreen({ navigation }) {
         </View>
       </Modal>
 
-      {/* FIX: The DateTimePicker component was missing and has been re-added. This makes the calendar/clock work. */}
       {showPicker && (
         <DateTimePicker
             value={showPicker === 'date' ? date : time}
@@ -328,7 +407,6 @@ export default function EventsScreen({ navigation }) {
                 <X size={24} color="#6B7280" />
               </TouchableOpacity>
             </View>
-            {/* FIX: Replaced a slow ScrollView.map with an efficient FlatList to prevent freezing. */}
             <FlatList
                 style={styles.modalContent}
                 data={events}
@@ -344,78 +422,11 @@ export default function EventsScreen({ navigation }) {
           </View>
         </View>
       </Modal>
-      <View style={styles.eventsSection}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Community Events</Text>
-          </View>
-          {events.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Calendar size={64} color="#D1D5DB" />
-              <Text style={styles.emptyStateTitle}>No Events Yet</Text>
-              <Text style={styles.emptyStateMessage}>Be the first to create an initiative for your community.</Text>
-              <TouchableOpacity style={styles.emptyStateButton} onPress={() => setCreateModalVisible(true)}>
-                <Text style={styles.emptyStateButtonText}>Create First Event</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={styles.eventsGrid}>
-              {events.map((event) => {
-                const categoryStyle = getCategoryStyle(event.genre);
-                const participantCount = event.participants?.length || 0;
-                const progress = (participantCount / event.capacity) * 100;
-                const isUserJoined = event.participants?.includes(user.uid);
-                const isCreator = event.creatorId === user.uid;
-                
-                return (
-                  <View key={event.id} style={styles.eventCard}>
-                    <View style={styles.eventCardHeader}>
-                      <View style={styles.eventTypeContainer}>
-                        <View style={styles.eventTypeIcon}>
-                          <Text style={styles.eventEmoji}>{categoryStyle.emoji}</Text>
-                        </View>
-                        <Text style={styles.eventType}>{event.genre} Drive</Text>
-                      </View>
-                      {isCreator && (
-                        <View style={styles.creatorBadge}>
-                          <Star size={12} color="#F59E0B" />
-                          <Text style={styles.creatorText}>Your Event</Text>
-                        </View>
-                      )}
-                    </View>
-                    <View style={styles.eventContent}>
-                      <Text style={styles.eventTitle} numberOfLines={2}>{event.name}</Text>
-                      <View style={styles.eventMetaContainer}>
-                        <View style={styles.eventMetaItem}>
-                          <Calendar size={14} color="#6B7280" />
-                          <Text style={styles.eventMetaText}>{formatEventTimestamp(event.eventTimestamp)}</Text>
-                        </View>
-                        <View style={styles.eventMetaItem}>
-                          <MapPin size={14} color="#6B7280" />
-                          <Text style={styles.eventMetaText}>{event.venue}</Text>
-                        </View>
-                      </View>
-                    </View>
-                    <View style={styles.participantsSection}>
-                      <View style={styles.participantsInfo}>
-                        <View style={styles.participantsCount}>
-                          <Users size={16} color="#6B7280" />
-                          <Text style={styles.participantsText}>{participantCount} / {event.capacity} joined</Text>
-                        </View>
-                      </View>
-                      <View style={styles.progressBarContainer}>
-                        <View style={[styles.progressBar, { width: `${Math.min(progress, 100)}%` }]}/>
-                      </View>
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          )}
-        </View>
     </View>
   );
 }
 
+// STYLES (remain unchanged)
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F9FAFB' },
     loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F9FAFB' },
@@ -464,7 +475,7 @@ const styles = StyleSheet.create({
     participantsCount: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     participantsText: { fontSize: 14, color: '#6B7280', fontWeight: '500' },
     progressBarContainer: { height: 6, backgroundColor: '#F3F4F6', borderRadius: 3, overflow: 'hidden' },
-    progressBar: { height: '100%', borderRadius: 3 },
+    progressBar: { height: '100%', backgroundColor: '#10B981', borderRadius: 3 },
     modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
     modalContainer: { backgroundColor: 'white', borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '90%', paddingBottom: 24 },
     modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', padding: 24, paddingBottom: 16 },
@@ -477,12 +488,12 @@ const styles = StyleSheet.create({
     textInput: { backgroundColor: '#F9FAFB', borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 12, padding: 16, fontSize: 16, color: '#374151' },
     textArea: { height: 100, textAlignVertical: 'top' },
     inputRow: { flexDirection: 'row', justifyContent: 'space-between' },
-    datePickerButton: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#F9FAFB', borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 12, padding: 16, marginHorizontal: -4 },
+    datePickerButton: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#F9FAFB', borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 12, padding: 16, marginHorizontal: 4 },
     datePickerText: { fontSize: 16, color: '#374151' },
     genreSelector: { gap: 12 },
     genreOption: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F9FAFB', padding: 16, borderRadius: 12, borderWidth: 2, borderColor: '#E5E7EB', gap: 12 },
     genreOptionSelected: { backgroundColor: '#F0FDF4', borderColor: '#10B981' },
-    genreIconContainer: { width: 40, height: 40, backgroundColor: 'white', borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+    genreEmoji: { fontSize: 24 },
     genreLabel: { fontSize: 16, fontWeight: '600', color: '#374151' },
     genreLabelSelected: { color: '#10B981' },
     genreDescription: { fontSize: 12, color: '#9CA3AF' },
@@ -490,10 +501,20 @@ const styles = StyleSheet.create({
     createEventButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#10B981', padding: 16, borderRadius: 12, gap: 8 },
     createEventButtonDisabled: { backgroundColor: '#9CA3AF' },
     createEventButtonText: { color: 'white', fontSize: 16, fontWeight: 'bold' },
+    modalEmptyState: { alignItems: 'center', paddingVertical: 40 },
+    modalEmptyTitle: { marginTop: 16, fontSize: 18, fontWeight: '600', color: '#374151' },
+    browseEventCard: { backgroundColor: '#F9FAFB', borderRadius: 16, borderWidth: 1, borderColor: '#F3F4F6', padding: 16, marginBottom: 12 },
+    browseEventHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+    browseEventType: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#F0FDF4', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
+    browseEventEmoji: { fontSize: 16 },
+    browseEventCategory: { fontSize: 12, fontWeight: '600', color: '#065F46' },
+    browseEventProgress: { fontSize: 12, fontWeight: '500', color: '#6B7280' },
+    browseEventTitle: { fontSize: 16, fontWeight: 'bold', color: '#1F2937', marginBottom: 4 },
+    browseEventDescription: { fontSize: 14, color: '#6B7280', lineHeight: 20, marginBottom: 16 },
+    browseEventFooter: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    browseProgressContainer: { flex: 1, height: 8, backgroundColor: '#E5E7EB', borderRadius: 4, overflow: 'hidden' },
+    browseProgressBar: { height: '100%', backgroundColor: '#10B981', borderRadius: 4 },
+    browseJoinButton: { backgroundColor: '#10B981', paddingHorizontal: 20, paddingVertical: 10, borderRadius: 8 },
+    browseJoinButtonDisabled: { backgroundColor: '#D1D5DB' },
+    browseJoinButtonText: { color: 'white', fontWeight: 'bold' },
 });
-
-
-
-
-
-
