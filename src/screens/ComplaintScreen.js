@@ -8,7 +8,9 @@ import {
   StyleSheet, 
   Alert,
   Image,
-  ActivityIndicator
+  ActivityIndicator,
+  Platform,
+  StatusBar
 } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
@@ -35,29 +37,27 @@ export default function ComplaintScreen({ navigation }) {
     { id: 'sanitation', label: 'Sanitation', icon: '🗑️' },
     { id: 'lighting', label: 'Street Lighting', icon: '💡' },
     { id: 'water', label: 'Water Supply', icon: '💧' },
-    { id: 'other', label: 'Other', icon: '📝' }
+    { id: 'other', label: 'Other', icon: '📋' }
   ];
 
   const severityLevels = [
-    { id: 'low', label: 'Low', color: '#10B981', bgColor: '#D1FAE5' },
-    { id: 'medium', label: 'Medium', color: '#F59E0B', bgColor: '#FEF3C7' },
-    { id: 'high', label: 'High', color: '#EF4444', bgColor: '#FEE2E2' }
+    { id: 'low', label: 'Low', color: '#10B981', bgColor: '#ECFDF5', borderColor: '#A7F3D0' },
+    { id: 'medium', label: 'Medium', color: '#F59E0B', bgColor: '#FFFBEB', borderColor: '#FDE68A' },
+    { id: 'high', label: 'High', color: '#EF4444', bgColor: '#FEF2F2', borderColor: '#FECACA' }
   ];
 
-  // ** NEW FUNCTION: Show alert to choose between camera and library **
   const selectImage = () => {
     Alert.alert(
       "Add a Photo",
       "Choose an option",
       [
-        { text: "Take Photo...", onPress: takePhoto },
-        { text: "Choose from Library...", onPress: pickImageFromLibrary },
+        { text: "Take Photo", onPress: takePhoto },
+        { text: "Choose from Library", onPress: pickImageFromLibrary },
         { text: "Cancel", style: "cancel" }
       ]
     );
   };
 
-  // ** NEW FUNCTION: For taking a photo with the camera **
   const takePhoto = async () => {
     const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
     if (permissionResult.granted === false) {
@@ -76,7 +76,6 @@ export default function ComplaintScreen({ navigation }) {
     }
   };
   
-  // ** UPDATED FUNCTION: For picking an image from the library **
   const pickImageFromLibrary = async () => {
     const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (permissionResult.granted === false) {
@@ -85,8 +84,7 @@ export default function ComplaintScreen({ navigation }) {
     }
 
     const pickerResult = await ImagePicker.launchImageLibraryAsync({
-      // ** DEPRECATION FIX: Use MediaType instead of MediaTypeOptions **
-      mediaTypes: ImagePicker.MediaType.Images,
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
       aspect: [4, 3],
       quality: 0.5,
@@ -108,7 +106,6 @@ export default function ComplaintScreen({ navigation }) {
     
     return await getDownloadURL(storageRef);
   };
-
 
   const handleSubmit = async () => {
     if (!category || !complaint.trim()) {
@@ -139,6 +136,8 @@ export default function ComplaintScreen({ navigation }) {
         imageUrl: imageUrl,
         status: 'pending',
         createdAt: serverTimestamp(),
+        joinCount: 1,
+        joinedUsers: [user.uid],
       };
 
       await addDoc(collection(db, 'complaints'), complaintData);
@@ -156,26 +155,31 @@ export default function ComplaintScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerContent}>
+      <StatusBar barStyle="light-content" backgroundColor="#DC2626" />
+      
+      {/* Enhanced Header with Gradient */}
+      <View style={styles.headerContainer}>
+        <View style={styles.header}>
           <TouchableOpacity 
             onPress={() => navigation.goBack()}
             style={styles.backButton}
           >
             <ArrowLeft size={24} color="white" />
           </TouchableOpacity>
-          <View style={styles.headerText}>
-            <Text style={styles.headerTitle}>Report an Issue</Text>
-            <Text style={styles.headerSubtitle}>Help us keep the city clean</Text>
+          <View style={styles.headerTextContainer}>
+            <Text style={styles.headerTitle}>Report Issue</Text>
+            <Text style={styles.headerSubtitle}>Help improve your community</Text>
           </View>
         </View>
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Category Selection */}
+        {/* Category Selection with Enhanced Cards */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Issue Category *</Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Issue Category</Text>
+            <Text style={styles.requiredIndicator}>*</Text>
+          </View>
           <View style={styles.categoriesGrid}>
             {categories.map((cat) => (
               <TouchableOpacity
@@ -186,7 +190,12 @@ export default function ComplaintScreen({ navigation }) {
                   category === cat.id && styles.categoryCardSelected
                 ]}
               >
-                <Text style={styles.categoryIcon}>{cat.icon}</Text>
+                <View style={[
+                  styles.categoryIconContainer,
+                  category === cat.id && styles.categoryIconContainerSelected
+                ]}>
+                  <Text style={styles.categoryIcon}>{cat.icon}</Text>
+                </View>
                 <Text style={[
                   styles.categoryLabel,
                   category === cat.id && styles.categoryLabelSelected
@@ -198,9 +207,9 @@ export default function ComplaintScreen({ navigation }) {
           </View>
         </View>
 
-        {/* Severity Level */}
+        {/* Enhanced Severity Level */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Severity Level</Text>
+          <Text style={styles.sectionTitle}>Priority Level</Text>
           <View style={styles.severityContainer}>
             {severityLevels.map((level) => (
               <TouchableOpacity
@@ -210,43 +219,57 @@ export default function ComplaintScreen({ navigation }) {
                   styles.severityButton,
                   { 
                     backgroundColor: severity === level.id ? level.color : level.bgColor,
+                    borderColor: severity === level.id ? level.color : level.borderColor,
                   }
                 ]}
               >
-                <Text style={[
-                  styles.severityText,
-                  { color: severity === level.id ? 'white' : level.color }
-                ]}>
-                  {level.label}
-                </Text>
+                <View style={styles.severityContent}>
+                  <View style={[
+                    styles.severityDot,
+                    { backgroundColor: severity === level.id ? 'white' : level.color }
+                  ]} />
+                  <Text style={[
+                    styles.severityText,
+                    { color: severity === level.id ? 'white' : level.color }
+                  ]}>
+                    {level.label}
+                  </Text>
+                </View>
               </TouchableOpacity>
             ))}
           </View>
         </View>
 
-        {/* Description */}
+        {/* Enhanced Description Input */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Description *</Text>
-          <TextInput
-            value={complaint}
-            onChangeText={setComplaint}
-            placeholder="Describe the issue in detail..."
-            multiline
-            numberOfLines={4}
-            style={styles.textArea}
-            textAlignVertical="top"
-          />
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Description</Text>
+            <Text style={styles.requiredIndicator}>*</Text>
+          </View>
+          <View style={styles.textAreaContainer}>
+            <TextInput
+              value={complaint}
+              onChangeText={setComplaint}
+              placeholder="Describe the issue in detail. Include any relevant information that would help resolve this problem..."
+              multiline
+              numberOfLines={5}
+              style={styles.textArea}
+              textAlignVertical="top"
+              placeholderTextColor="#9CA3AF"
+            />
+            <Text style={styles.characterCount}>{complaint.length}/500</Text>
+          </View>
         </View>
 
-        {/* Location */}
+        {/* Enhanced Location Picker */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Location</Text>
+          <Text style={styles.sectionTitle}>Location (Optional)</Text>
           <View style={styles.mapContainer}>
             <MapView
               style={styles.map}
               initialRegion={{
-                latitude: 19.0760, // Mumbai Latitude
-                longitude: 72.8777, // Mumbai Longitude
+                latitude: 19.0760,
+                longitude: 72.8777,
                 latitudeDelta: 0.01,
                 longitudeDelta: 0.01,
               }}
@@ -257,97 +280,128 @@ export default function ComplaintScreen({ navigation }) {
               )}
             </MapView>
             <View style={styles.locationOverlay}>
-              <MapPin size={16} color="#6B7280" />
-              <Text style={styles.locationText}>
-                {selectedLocation ? 'Location selected' : 'Tap to select location'}
-              </Text>
+              <View style={styles.locationIndicator}>
+                <MapPin size={16} color="#DC2626" />
+                <Text style={styles.locationText}>
+                  {selectedLocation ? 'Location selected' : 'Tap on map to select location'}
+                </Text>
+              </View>
             </View>
           </View>
         </View>
 
-        {/* Photo Upload */}
+        {/* Enhanced Photo Upload */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Add a Photo</Text>
-          {/* ** UPDATE: Call the new selectImage function on press ** */}
+          <Text style={styles.sectionTitle}>Add Photo (Optional)</Text>
           <TouchableOpacity style={styles.photoUpload} onPress={selectImage}>
             {imageUri ? (
-              <Image source={{ uri: imageUri }} style={styles.previewImage} />
+              <View style={styles.imagePreviewContainer}>
+                <Image source={{ uri: imageUri }} style={styles.previewImage} />
+                <View style={styles.imageOverlay}>
+                  <Text style={styles.changePhotoText}>Tap to change photo</Text>
+                </View>
+              </View>
             ) : (
-              <>
-                <Camera size={48} color="#9CA3AF" />
-                <Text style={styles.photoUploadText}>Tap to add a photo</Text>
-                <Text style={styles.photoUploadSubtext}>Choose from library or use camera</Text>
-              </>
+              <View style={styles.uploadPrompt}>
+                <View style={styles.cameraIconContainer}>
+                  <Camera size={32} color="#DC2626" />
+                </View>
+                <Text style={styles.photoUploadText}>Add a photo</Text>
+                <Text style={styles.photoUploadSubtext}>
+                  Visual evidence helps resolve issues faster
+                </Text>
+              </View>
             )}
           </TouchableOpacity>
         </View>
+
+        <View style={styles.bottomSpacer} />
       </ScrollView>
 
-      {/* Submit Button */}
+      {/* Enhanced Submit Button */}
       <View style={styles.footer}>
         <TouchableOpacity 
           onPress={handleSubmit}
           style={[styles.submitButton, isSubmitting && styles.submitButtonDisabled]}
           disabled={isSubmitting}
         >
-          {isSubmitting ? (
-            <ActivityIndicator size="small" color="white" />
-          ) : (
-            <Send size={20} color="white" />
-          )}
-          <Text style={styles.submitButtonText}>
-            {isSubmitting ? 'Submitting...' : 'Submit Complaint'}
-          </Text>
+          <View style={styles.submitButtonContent}>
+            {isSubmitting ? (
+              <ActivityIndicator size="small" color="white" />
+            ) : (
+              <Send size={20} color="white" />
+            )}
+            <Text style={styles.submitButtonText}>
+              {isSubmitting ? 'Submitting...' : 'Submit Report'}
+            </Text>
+          </View>
         </TouchableOpacity>
       </View>
     </View>
   );
 }
 
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FAFBFC',
+  },
+  headerContainer: {
+    backgroundColor: '#DC2626',
+    paddingTop: Platform.OS === 'ios' ? 50 : StatusBar.currentHeight + 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
   },
   header: {
-    backgroundColor: '#EF4444',
-    paddingHorizontal: 24,
-    paddingVertical: 32,
-    paddingTop: 48,
-  },
-  headerContent: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingBottom: 20,
   },
   backButton: {
-    marginRight: 16,
+    padding: 8,
+    marginRight: 12,
   },
-  headerText: {
+  headerTextContainer: {
     flex: 1,
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
+    fontSize: 24,
+    fontWeight: '700',
     color: 'white',
+    marginBottom: 2,
   },
   headerSubtitle: {
-    fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.9)',
-    marginTop: 4,
+    fontSize: 15,
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontWeight: '400',
   },
   content: {
     flex: 1,
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingTop: 24,
   },
   section: {
     marginBottom: 32,
   },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
   sectionTitle: {
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#1F2937',
-    marginBottom: 12,
+  },
+  requiredIndicator: {
+    fontSize: 18,
+    color: '#DC2626',
+    marginLeft: 4,
+    fontWeight: '600',
   },
   categoriesGrid: {
     flexDirection: 'row',
@@ -357,28 +411,47 @@ const styles = StyleSheet.create({
   categoryCard: {
     width: '48%',
     backgroundColor: 'white',
-    borderRadius: 12,
-    padding: 16,
+    borderRadius: 16,
+    padding: 20,
     alignItems: 'center',
     borderWidth: 2,
-    borderColor: '#E5E7EB',
+    borderColor: '#F1F5F9',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
   categoryCardSelected: {
-    borderColor: '#EF4444',
+    borderColor: '#DC2626',
     backgroundColor: '#FEF2F2',
+    transform: [{ scale: 1.02 }],
+  },
+  categoryIconContainer: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#F8FAFC',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  categoryIconContainerSelected: {
+    backgroundColor: '#DC2626',
   },
   categoryIcon: {
-    fontSize: 32,
-    marginBottom: 8,
+    fontSize: 28,
   },
   categoryLabel: {
     fontSize: 14,
-    fontWeight: '500',
-    color: '#374151',
+    fontWeight: '600',
+    color: '#64748B',
     textAlign: 'center',
+    lineHeight: 18,
   },
   categoryLabelSelected: {
-    color: '#EF4444',
+    color: '#DC2626',
+    fontWeight: '700',
   },
   severityContainer: {
     flexDirection: 'row',
@@ -386,109 +459,200 @@ const styles = StyleSheet.create({
   },
   severityButton: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  severityContent: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  severityDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   severityText: {
     fontSize: 16,
-    fontWeight: '500',
+    fontWeight: '600',
+  },
+  textAreaContainer: {
+    position: 'relative',
   },
   textArea: {
     backgroundColor: 'white',
-    borderRadius: 12,
-    padding: 16,
+    borderRadius: 16,
+    padding: 20,
     fontSize: 16,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    minHeight: 120,
-    textAlignVertical: 'top'
+    borderWidth: 2,
+    borderColor: '#F1F5F9',
+    minHeight: 140,
+    textAlignVertical: 'top',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+    lineHeight: 24,
+  },
+  characterCount: {
+    position: 'absolute',
+    bottom: 12,
+    right: 16,
+    fontSize: 12,
+    color: '#9CA3AF',
+    backgroundColor: 'white',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
   },
   mapContainer: {
     position: 'relative',
-    borderRadius: 12,
+    borderRadius: 16,
     overflow: 'hidden',
     backgroundColor: 'white',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
   },
   map: {
-    height: 200,
+    height: 220,
   },
   locationOverlay: {
     position: 'absolute',
-    bottom: 12,
-    left: 12,
-    right: 12,
+    bottom: 16,
+    left: 16,
+    right: 16,
+  },
+  locationIndicator: {
     backgroundColor: 'white',
-    borderRadius: 8,
-    padding: 12,
+    borderRadius: 12,
+    padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 6,
   },
   locationText: {
     fontSize: 14,
     color: '#374151',
-    fontWeight: '500',
+    fontWeight: '600',
+    flex: 1,
   },
   photoUpload: {
     backgroundColor: 'white',
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 2,
     borderStyle: 'dashed',
     borderColor: '#D1D5DB',
-    paddingVertical: 32,
+    minHeight: 180,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  uploadPrompt: {
+    paddingVertical: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 150,
+  },
+  cameraIconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#FEF2F2',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
   },
   photoUploadText: {
-    fontSize: 16,
-    color: '#6B7280',
-    fontWeight: '500',
-    marginTop: 8,
+    fontSize: 18,
+    color: '#374151',
+    fontWeight: '600',
+    marginBottom: 8,
   },
   photoUploadSubtext: {
     fontSize: 14,
     color: '#9CA3AF',
-    marginTop: 4,
+    textAlign: 'center',
+    paddingHorizontal: 20,
+    lineHeight: 20,
+  },
+  imagePreviewContainer: {
+    position: 'relative',
+    width: '100%',
+    height: 180,
   },
   previewImage: {
     width: '100%',
-    height: 150,
-    borderRadius: 10,
-    resizeMode: 'cover',
+    height: '100%',
+  },
+  imageOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  changePhotoText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  bottomSpacer: {
+    height: 20,
   },
   footer: {
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingVertical: 20,
     backgroundColor: 'white',
     borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
+    borderTopColor: '#F1F5F9',
   },
   submitButton: {
-    backgroundColor: '#EF4444',
-    borderRadius: 12,
-    paddingVertical: 16,
+    backgroundColor: '#DC2626',
+    borderRadius: 16,
+    paddingVertical: 18,
+    shadowColor: '#DC2626',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  submitButtonDisabled: {
+    opacity: 0.6,
+    shadowOpacity: 0.1,
+    elevation: 2,
+  },
+  submitButtonContent: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    shadowColor: '#EF4444',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  submitButtonDisabled: {
-    opacity: 0.7,
+    gap: 12,
   },
   submitButtonText: {
     color: 'white',
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
 });

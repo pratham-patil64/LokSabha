@@ -11,12 +11,14 @@ import {
   ActivityIndicator,
   Alert,
   SafeAreaView,
-  Dimensions
+  Dimensions,
+  Image
 } from 'react-native';
+import MapView, { Marker } from 'react-native-maps';
 import { doc, getDoc, collection, query, where, onSnapshot, addDoc, serverTimestamp, updateDoc, increment, orderBy } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { AuthContext } from '../context/AuthContext';
-import { ArrowLeft, Send, MessageSquare } from 'lucide-react-native';
+import { ArrowLeft, Send, MessageSquare, ClipboardList } from 'lucide-react-native';
 
 const { width } = Dimensions.get('window');
 
@@ -145,6 +147,34 @@ export default function PostDetailScreen({ route, navigation }) {
         </View>
         <View style={styles.postContentContainer}>
           <Text style={styles.postText}>{post.text}</Text>
+           {/* -- New Complaint Details Section -- */}
+           {post.linkedComplaintData && (
+            <View style={styles.complaintContainer}>
+              <View style={styles.complaintHeaderTitle}>
+                <ClipboardList size={16} color="#B45309" />
+                <Text style={styles.complaintCategory}>{post.linkedComplaintData.category}</Text>
+              </View>
+              <Text style={styles.complaintDescription}>{post.linkedComplaintData.description}</Text>
+              {post.linkedComplaintData.imageUrl && (
+                <Image source={{ uri: post.linkedComplaintData.imageUrl }} style={styles.complaintImage} />
+              )}
+              {post.linkedComplaintData.location && (
+                <MapView
+                  style={styles.complaintMap}
+                  initialRegion={{
+                    latitude: post.linkedComplaintData.location.latitude,
+                    longitude: post.linkedComplaintData.location.longitude,
+                    latitudeDelta: 0.01,
+                    longitudeDelta: 0.01,
+                  }}
+                  scrollEnabled={false}
+                  zoomEnabled={false}
+                >
+                  <Marker coordinate={post.linkedComplaintData.location} />
+                </MapView>
+              )}
+            </View>
+          )}
         </View>
         <View style={styles.commentsHeader}>
           <MessageSquare size={18} color="#64748B" />
@@ -330,6 +360,46 @@ const styles = StyleSheet.create({
     lineHeight: 28,
     color: '#374151',
   },
+  // -- Styles for new complaint section --
+  complaintContainer: {
+    marginTop: 20,
+    padding: 16,
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
+  },
+  complaintHeaderTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  complaintCategory: {
+    fontWeight: '700',
+    color: '#B45309',
+    fontSize: 14,
+    textTransform: 'uppercase',
+    flexShrink: 1,
+  },
+  complaintDescription: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: '#374151',
+    marginTop: 8,
+    marginBottom: 12,
+  },
+  complaintImage: {
+    width: '100%',
+    height: 180,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+    marginBottom: 12,
+  },
+  complaintMap: {
+    width: '100%',
+    height: 150,
+    borderRadius: 8,
+  },
   commentsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -339,6 +409,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#F1F5F9',
     backgroundColor: '#FAFBFC',
     gap: 8,
+    marginTop: 20
   },
   commentsHeaderText: {
     fontSize: 16,
