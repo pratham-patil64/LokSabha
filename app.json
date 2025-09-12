@@ -16,7 +16,7 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.LokSabha.CivicReporter", 
+      "package": "com.LokSabha.CivicReporter",
       "config": {
         "googleMaps": {
           "apiKey": "AIzaSyBuuaunj7wktlq7Y9nL5MA1HQON1mgz2OE"
@@ -30,6 +30,9 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-localization"
+    ]
   }
 }

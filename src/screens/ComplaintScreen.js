@@ -1,4 +1,4 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useEffect } from 'react';
 import { 
   View, 
   Text, 
@@ -13,6 +13,7 @@ import {
   StatusBar
 } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
+import * as Location from 'expo-location';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import * as ImagePicker from 'expo-image-picker';
@@ -31,6 +32,57 @@ export default function ComplaintScreen({ navigation }) {
   const [severity, setSeverity] = useState('medium');
   const [imageUri, setImageUri] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  // New state for map region and loading status
+  const [mapRegion, setMapRegion] = useState(null);
+  const [isLocationLoading, setIsLocationLoading] = useState(true);
+
+  // Default region (Mumbai) if location access is denied
+  const defaultRegion = {
+    latitude: 19.0760,
+    longitude: 72.8777,
+    latitudeDelta: 0.0922,
+    longitudeDelta: 0.0421,
+  };
+
+  // Effect hook to get user's current location on component mount
+  useEffect(() => {
+    const getUserLocation = async () => {
+      setIsLocationLoading(true);
+      let { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Permission Denied', 
+          'Location access is required to automatically set your current position. You can still select a location manually.'
+        );
+        setMapRegion(defaultRegion); // Fallback to default region
+        setIsLocationLoading(false);
+        return;
+      }
+
+      try {
+        let location = await Location.getCurrentPositionAsync({});
+        const { latitude, longitude } = location.coords;
+        const region = {
+          latitude,
+          longitude,
+          latitudeDelta: 0.01,
+          longitudeDelta: 0.01,
+        };
+        setMapRegion(region);
+        setSelectedLocation({ latitude, longitude }); // Set current location as the selected one
+      } catch (error) {
+        console.error("Error fetching location: ", error);
+        Alert.alert("Could not fetch location", "Please select a location manually on the map.");
+        setMapRegion(defaultRegion);
+      } finally {
+        setIsLocationLoading(false);
+      }
+    };
+
+    getUserLocation();
+  }, []);
+
 
   const categories = [
     { id: 'street', label: 'Street Maintenance', icon: '🛣️' },
@@ -108,8 +160,9 @@ export default function ComplaintScreen({ navigation }) {
   };
 
   const handleSubmit = async () => {
-    if (!category || !complaint.trim()) {
-      Alert.alert('Missing Information', 'Please select a category and add a description.');
+    // Updated validation to make image and location mandatory
+    if (!category || !complaint.trim() || !imageUri || !selectedLocation) {
+      Alert.alert('Missing Information', 'Please fill all required fields: category, description, location, and photo.');
       return;
     }
 
@@ -121,10 +174,8 @@ export default function ComplaintScreen({ navigation }) {
     setIsSubmitting(true);
 
     try {
-      let imageUrl = '';
-      if (imageUri) {
-        imageUrl = await uploadImageAsync(imageUri);
-      }
+      // Image upload is no longer conditional
+      const imageUrl = await uploadImageAsync(imageUri);
 
       const complaintData = {
         userId: user.uid,
@@ -153,11 +204,16 @@ export default function ComplaintScreen({ navigation }) {
     }
   };
 
+  const getLocationStatusText = () => {
+    if (isLocationLoading) return 'Fetching your location...';
+    if (selectedLocation) return 'Location selected';
+    return 'Tap on map to select location';
+  }
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#DC2626" />
       
-      {/* Enhanced Header with Gradient */}
       <View style={styles.headerContainer}>
         <View style={styles.header}>
           <TouchableOpacity 
@@ -174,7 +230,6 @@ export default function ComplaintScreen({ navigation }) {
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Category Selection with Enhanced Cards */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Issue Category</Text>
@@ -207,7 +262,6 @@ export default function ComplaintScreen({ navigation }) {
           </View>
         </View>
 
-        {/* Enhanced Severity Level */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Priority Level</Text>
           <View style={styles.severityContainer}>
@@ -240,7 +294,6 @@ export default function ComplaintScreen({ navigation }) {
           </View>
         </View>
 
-        {/* Enhanced Description Input */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Description</Text>
@@ -261,38 +314,54 @@ export default function ComplaintScreen({ navigation }) {
           </View>
         </View>
 
-        {/* Enhanced Location Picker */}
+        {/* Location now marked as required */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Location (Optional)</Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Location</Text>
+            <Text style={styles.requiredIndicator}>*</Text>
+          </View>
           <View style={styles.mapContainer}>
-            <MapView
-              style={styles.map}
-              initialRegion={{
-                latitude: 19.0760,
-                longitude: 72.8777,
-                latitudeDelta: 0.01,
-                longitudeDelta: 0.01,
-              }}
-              onPress={(e) => setSelectedLocation(e.nativeEvent.coordinate)}
-            >
-              {selectedLocation && (
-                <Marker coordinate={selectedLocation} />
-              )}
-            </MapView>
+            {mapRegion ? (
+              <MapView
+                style={styles.map}
+                region={mapRegion} // Use region to allow map to move to user's location
+                onRegionChangeComplete={setMapRegion} // Update region on user interaction
+                onPress={(e) => setSelectedLocation(e.nativeEvent.coordinate)}
+              >
+                {selectedLocation && (
+                  <Marker coordinate={selectedLocation} />
+                )}
+              </MapView>
+            ) : (
+              <View style={styles.mapLoadingContainer}>
+                 <ActivityIndicator size="large" color="#DC2626" />
+                 <Text style={styles.mapLoadingText}>Fetching Map...</Text>
+              </View>
+            )}
+            
+            {isLocationLoading && (
+              <View style={styles.mapOverlay}>
+                 <ActivityIndicator size="large" color="#DC2626" />
+              </View>
+            )}
+
             <View style={styles.locationOverlay}>
               <View style={styles.locationIndicator}>
                 <MapPin size={16} color="#DC2626" />
                 <Text style={styles.locationText}>
-                  {selectedLocation ? 'Location selected' : 'Tap on map to select location'}
+                  {getLocationStatusText()}
                 </Text>
               </View>
             </View>
           </View>
         </View>
 
-        {/* Enhanced Photo Upload */}
+        {/* Photo Upload now marked as required */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Add Photo (Optional)</Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Add Photo</Text>
+            <Text style={styles.requiredIndicator}>*</Text>
+          </View>
           <TouchableOpacity style={styles.photoUpload} onPress={selectImage}>
             {imageUri ? (
               <View style={styles.imagePreviewContainer}>
@@ -318,7 +387,6 @@ export default function ComplaintScreen({ navigation }) {
         <View style={styles.bottomSpacer} />
       </ScrollView>
 
-      {/* Enhanced Submit Button */}
       <View style={styles.footer}>
         <TouchableOpacity 
           onPress={handleSubmit}
