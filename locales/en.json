@@ -9,5 +9,7 @@
   "myPosts": "My Community Posts",
   "language": "Language",
   "noComplaints": "You haven't filed any complaints yet.",
-  "noPosts": "You haven't posted anything yet."
+  "noPosts": "You haven't posted anything yet.",
+  "joinedComplaints": "Joined Complaints",
+  "noJoinedComplaints": "You haven't joined any complaints yet."
 }

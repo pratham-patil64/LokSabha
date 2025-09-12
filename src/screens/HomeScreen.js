@@ -1,59 +1,18 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
+import { LinearGradient } from 'expo-linear-gradient';
 import { 
-  Search, 
   Bell, 
   Plus, 
   MapPin, 
-  CheckCircle2, 
-  AlertTriangle, 
-  Users, 
   Clock 
 } from 'lucide-react-native';
 import { db } from '../../firebase';
 import { AuthContext } from '../context/AuthContext';
 
-export default function HomeScreen({ navigation }) {
-  const { user } = useContext(AuthContext);
-  const [stats, setStats] = useState({ resolved: 0, active: 0, members: 0 });
-  const [recentUpdates, setRecentUpdates] = useState([]);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    // Fetch stats
-    const complaintsRef = collection(db, 'complaints');
-    const unsubscribeStats = onSnapshot(complaintsRef, (snapshot) => {
-      let resolved = 0;
-      let active = 0;
-      snapshot.forEach(doc => {
-        if (doc.data().status === 'resolved') resolved++;
-        else active++;
-      });
-      setStats(prev => ({ ...prev, resolved, active }));
-    });
-
-    // Fetch user count
-    const usersRef = collection(db, 'users');
-    const unsubscribeUsers = onSnapshot(usersRef, (snapshot) => {
-        setStats(prev => ({...prev, members: snapshot.size}));
-    });
-
-    // Fetch recent updates
-    const updatesQuery = query(collection(db, 'community_posts'), orderBy('createdAt', 'desc'), limit(3));
-    const unsubscribeUpdates = onSnapshot(updatesQuery, (snapshot) => {
-      const updates = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setRecentUpdates(updates);
-      setLoading(false);
-    });
-
-    return () => {
-      unsubscribeStats();
-      unsubscribeUsers();
-      unsubscribeUpdates();
-    };
-  }, []);
-
+const UpdateCard = ({ item }) => {
   const getTimeAgo = (timestamp) => {
     if (!timestamp) return 'Just now';
     const now = new Date();
@@ -69,6 +28,55 @@ export default function HomeScreen({ navigation }) {
     return `${diffInDays}d ago`;
   };
 
+  return (
+    <View style={styles.postCard}>
+      {/* Post Header */}
+      <View style={styles.postHeader}>
+        <View style={styles.userSection}>
+          <LinearGradient
+            colors={['#10B981', '#059669']}
+            style={styles.userAvatar}
+          >
+            <Text style={styles.avatarText}>
+              {item.userName?.charAt(0).toUpperCase() || 'U'}
+            </Text>
+          </LinearGradient>
+          <View style={styles.userDetails}>
+            <Text style={styles.userName}>{item.userName || 'Anonymous'}</Text>
+            <View style={styles.postMeta}>
+              <Clock size={12} color="#6B7280" />
+              <Text style={styles.timestamp}>{getTimeAgo(item.createdAt)}</Text>
+            </View>
+          </View>
+        </View>
+      </View>
+
+      {/* Post Content */}
+      <View style={styles.contentSection}>
+        <Text style={styles.postText} numberOfLines={2}>{item.text}</Text>
+      </View>
+    </View>
+  );
+};
+
+export default function HomeScreen({ navigation }) {
+  const { user } = useContext(AuthContext);
+  const [recentUpdates, setRecentUpdates] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const updatesQuery = query(collection(db, 'community_posts'), orderBy('createdAt', 'desc'), limit(3));
+    const unsubscribeUpdates = onSnapshot(updatesQuery, (snapshot) => {
+      const updates = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setRecentUpdates(updates);
+      setLoading(false);
+    });
+
+    return () => {
+      unsubscribeUpdates();
+    };
+  }, []);
+
   if (loading) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F9FAFB' }}>
@@ -80,41 +88,22 @@ export default function HomeScreen({ navigation }) {
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       {/* Header */}
-      <View style={styles.header}>
+      <LinearGradient
+        colors={['#10B981', '#059669', '#047857']}
+        style={styles.header}
+      >
         <View style={styles.headerTop}>
-          <View>
-            <Text style={styles.greeting}>Welcome, {user?.name}!</Text>
+          <View style={styles.headerWelcome}>
+            <Text style={styles.greeting} numberOfLines={1}>Welcome, {user?.name}!</Text>
             <Text style={styles.subtitle}>Let's keep our city clean</Text>
           </View>
           <View style={styles.headerIcons}>
-            <TouchableOpacity style={styles.iconButton}>
-              <Search size={20} color="white" />
-            </TouchableOpacity>
             <TouchableOpacity style={styles.iconButton}>
               <Bell size={20} color="white" />
             </TouchableOpacity>
           </View>
         </View>
-
-        {/* Stats */}
-        <View style={styles.statsContainer}>
-            <View style={styles.statCard}>
-              <CheckCircle2 size={24} color="white" />
-              <Text style={styles.statValue}>{stats.resolved}</Text>
-              <Text style={styles.statLabel}>Resolved</Text>
-            </View>
-            <View style={styles.statCard}>
-              <AlertTriangle size={24} color="white" />
-              <Text style={styles.statValue}>{stats.active}</Text>
-              <Text style={styles.statLabel}>Active</Text>
-            </View>
-            <View style={styles.statCard}>
-              <Users size={24} color="white" />
-              <Text style={styles.statValue}>{stats.members}</Text>
-              <Text style={styles.statLabel}>Members</Text>
-            </View>
-        </View>
-      </View>
+      </LinearGradient>
 
       {/* Quick Actions */}
       <View style={styles.section}>
@@ -145,15 +134,7 @@ export default function HomeScreen({ navigation }) {
         <Text style={styles.sectionTitle}>Recent Updates</Text>
         <View style={styles.updatesContainer}>
           {recentUpdates.map((item) => (
-            <View key={item.id} style={styles.updateCard}>
-              <View style={styles.updateContent}>
-                <Text style={styles.updateTitle} numberOfLines={1}>{item.text}</Text>
-                <View style={styles.updateMeta}>
-                  <Clock size={14} color="#6B7280" />
-                  <Text style={styles.updateTime}>{getTimeAgo(item.createdAt)} by {item.userName}</Text>
-                </View>
-              </View>
-            </View>
+            <UpdateCard key={item.id} item={item} />
           ))}
         </View>
       </View>
@@ -162,27 +143,40 @@ export default function HomeScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  // Main Container
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#F8FAFC',
   },
+  // Header Styles
   header: {
-    backgroundColor: '#10B981',
     paddingHorizontal: 24,
-    paddingVertical: 32,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    paddingTop: 50,
+    paddingBottom: 40, // Increased padding to make header taller
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+    shadowColor: '#10B981',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 16,
+    elevation: 10,
   },
   headerTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 24,
+  },
+  headerWelcome: {
+    flex: 1, // Ensures this view takes available space, pushing icon to the edge
+    marginRight: 16, // Adds spacing between text and icon
   },
   greeting: {
     fontSize: 24,
     fontWeight: 'bold',
     color: 'white',
+    textShadowColor: 'rgba(0, 0, 0, 0.2)',
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 2,
   },
   subtitle: {
     fontSize: 14,
@@ -191,7 +185,6 @@ const styles = StyleSheet.create({
   },
   headerIcons: {
     flexDirection: 'row',
-    gap: 12,
   },
   iconButton: {
     width: 40,
@@ -201,51 +194,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  statsContainer: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderRadius: 12,
-    padding: 12,
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: 'white',
-    marginTop: 4,
-  },
-  statLabel: {
-    fontSize: 10,
-    color: 'rgba(255, 255, 255, 0.9)',
-    textAlign: 'center',
-  },
+  // Section Styles
   section: {
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingTop: 24,
   },
   sectionTitle: {
     fontSize: 20,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#1F2937',
     marginBottom: 16,
   },
+  // Quick Actions Styles
   actionsGrid: {
     flexDirection: 'row',
     gap: 16,
   },
   actionCard: {
     flex: 1,
-    borderRadius: 16,
+    borderRadius: 20,
     padding: 24,
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowRadius: 10,
+    elevation: 5,
   },
   reportCard: {
     backgroundColor: '#EF4444',
@@ -255,49 +229,81 @@ const styles = StyleSheet.create({
   },
   actionTitle: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
     color: 'white',
-    marginTop: 8,
+    marginTop: 12,
   },
   actionSubtitle: {
     fontSize: 12,
     color: 'rgba(255, 255, 255, 0.9)',
     marginTop: 4,
   },
+  // Recent Updates (Post Card) Styles
   updatesContainer: {
-    gap: 12,
+    gap: 16,
+    paddingBottom: 24,
   },
-  updateCard: {
+  postCard: {
     backgroundColor: 'white',
-    borderRadius: 12,
-    padding: 16,
+    borderRadius: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 6,
+    overflow: 'hidden',
+  },
+  postHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    paddingBottom: 16,
+  },
+  userSection: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    borderLeftWidth: 4,
-    borderLeftColor: '#10B981',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  updateContent: {
     flex: 1,
   },
-  updateTitle: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#1F2937',
+  userAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
   },
-  updateMeta: {
+  avatarText: {
+    color: 'white',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  userDetails: {
+    flex: 1,
+  },
+  userName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1F2937',
+    marginBottom: 4,
+  },
+  postMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 4,
-    gap: 4,
+    gap: 6,
   },
-  updateTime: {
+  timestamp: {
     fontSize: 12,
     color: '#6B7280',
+    fontWeight: '500',
+  },
+  contentSection: {
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+  },
+  postText: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: '#374151',
   },
 });

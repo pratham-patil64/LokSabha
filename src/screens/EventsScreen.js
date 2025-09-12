@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useContext } from 'react';
-import { 
-  View, 
-  Text, 
-  TouchableOpacity, 
-  ScrollView, 
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
   StyleSheet,
   Modal,
   TextInput,
@@ -12,15 +12,17 @@ import {
   Platform,
   FlatList
 } from 'react-native';
-import { 
-  Calendar, 
-  PlusCircle, 
-  Users, 
-  MapPin, 
-  Clock, 
+import { LinearGradient } from 'expo-linear-gradient';
+import {
+  Calendar,
+  PlusCircle,
+  Users,
+  MapPin,
+  Clock,
   X,
   Star,
   Eye,
+  TrendingUp,
 } from 'lucide-react-native';
 import { db } from '../../firebase';
 import { AuthContext } from '../context/AuthContext';
@@ -32,9 +34,9 @@ export default function EventsScreen({ navigation }) {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // ... (State variables remain the same)
   const [createModalVisible, setCreateModalVisible] = useState(false);
   const [joinModalVisible, setJoinModalVisible] = useState(false);
-  
   const [eventName, setEventName] = useState('');
   const [description, setDescription] = useState('');
   const [genre, setGenre] = useState('Cleanup');
@@ -46,6 +48,7 @@ export default function EventsScreen({ navigation }) {
   const [time, setTime] = useState(new Date());
   const [showPicker, setShowPicker] = useState(null);
 
+  // ... (useEffect and helper functions like handleCreateEvent, handleJoinEvent remain the same)
   useEffect(() => {
     const unsubscribe = onSnapshot(collection(db, 'events'), (snapshot) => {
       const eventsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
@@ -56,7 +59,6 @@ export default function EventsScreen({ navigation }) {
   }, []);
 
   const handleCreateEvent = async () => {
-    // FIX: Add guard clause to prevent logged-out users from creating events.
     if (!user) {
       Alert.alert('Authentication Required', 'You need to be logged in to create an event.');
       return;
@@ -84,7 +86,7 @@ export default function EventsScreen({ navigation }) {
         creatorId: user.uid,
         createdAt: serverTimestamp(),
       });
-      
+
       setCreateModalVisible(false);
       setEventName('');
       setDescription('');
@@ -105,7 +107,6 @@ export default function EventsScreen({ navigation }) {
   };
 
   const handleJoinEvent = async (event) => {
-    // FIX: Add guard clause to prevent logged-out users from joining events.
     if (!user) {
       Alert.alert('Authentication Required', 'You need to be logged in to join an event.');
       return;
@@ -131,7 +132,6 @@ export default function EventsScreen({ navigation }) {
       Alert.alert("Error", "Could not join the event at this time.");
     }
   };
-
   const onPickerChange = (event, selectedValue) => {
     setShowPicker(null);
     if (selectedValue) {
@@ -158,7 +158,7 @@ export default function EventsScreen({ navigation }) {
       default: return { emoji: '🎉' };
     }
   };
-  
+
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
@@ -172,7 +172,6 @@ export default function EventsScreen({ navigation }) {
     const participantCount = item.participants?.length || 0;
     const progress = (participantCount / item.capacity) * 100;
     const isFull = participantCount >= item.capacity;
-    // FIX: Use optional chaining (?.) to prevent crash if user is null.
     const hasJoined = item.participants?.includes(user?.uid);
     const categoryStyle = getCategoryStyle(item.genre);
 
@@ -191,12 +190,17 @@ export default function EventsScreen({ navigation }) {
           <View style={styles.browseProgressContainer}>
             <View style={[styles.browseProgressBar, { width: `${Math.min(progress, 100)}%` }]} />
           </View>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.browseJoinButton, (isFull || hasJoined) && styles.browseJoinButtonDisabled]}
             onPress={() => handleJoinEvent(item)}
             disabled={isFull || hasJoined}
           >
-            <Text style={styles.browseJoinButtonText}>{hasJoined ? "Joined" : isFull ? "Full" : "Join"}</Text>
+            <LinearGradient
+                colors={(isFull || hasJoined) ? ['#D1D5DB', '#9CA3AF'] : ['#10B981', '#059669']}
+                style={styles.browseJoinButtonGradient}
+            >
+                <Text style={styles.browseJoinButtonText}>{hasJoined ? "Joined" : isFull ? "Full" : "Join"}</Text>
+            </LinearGradient>
           </TouchableOpacity>
         </View>
       </View>
@@ -205,19 +209,24 @@ export default function EventsScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      {/* Custom Header */}
-      <View style={styles.customHeader}>
+      {/* Header */}
+      <LinearGradient
+        colors={['#10B981', '#059669', '#047857']}
+        style={styles.header}
+      >
         <View style={styles.headerContent}>
-          <View style={styles.headerLeft}>
+          <View style={styles.headerText}>
             <Text style={styles.headerTitle}>Events Hub</Text>
-            <Text style={styles.headerSubtitle}>Make a difference together</Text>
+            <Text style={styles.headerSubtitle}>Connect, share, and make a difference</Text>
           </View>
-          <View style={styles.eventCountBadge}>
-            <Text style={styles.eventCountText}>{events.length}</Text>
-            <Text style={styles.eventCountLabel}>Active</Text>
+          <View style={styles.headerStats}>
+            <View style={styles.statItem}>
+              <TrendingUp size={20} color="rgba(255,255,255,0.9)" />
+              <Text style={styles.statText}>{events.length}</Text>
+            </View>
           </View>
         </View>
-      </View>
+      </LinearGradient>
 
       <ScrollView style={styles.scrollContainer} showsVerticalScrollIndicator={false}>
         {/* Hero Section */}
@@ -226,11 +235,16 @@ export default function EventsScreen({ navigation }) {
             <Text style={styles.heroSubtitle}>Create or participate in environmental initiatives in your community</Text>
             <View style={styles.actionButtonsContainer}>
               <TouchableOpacity style={styles.primaryButton} onPress={() => setCreateModalVisible(true)}>
-                  <PlusCircle size={20} color="white" />
-                  <Text style={styles.primaryButtonText}>Start Event</Text>
+                  <LinearGradient
+                    colors={['#10B981', '#059669']}
+                    style={styles.primaryButtonGradient}
+                  >
+                    <PlusCircle size={20} color="white" />
+                    <Text style={styles.primaryButtonText}>Start Event</Text>
+                  </LinearGradient>
               </TouchableOpacity>
               <TouchableOpacity style={styles.secondaryButton} onPress={() => setJoinModalVisible(true)}>
-                  <Eye size={20} color="#10B981" />
+                  <Eye size={20} color="#374151" />
                   <Text style={styles.secondaryButtonText}>Browse All</Text>
               </TouchableOpacity>
             </View>
@@ -254,10 +268,9 @@ export default function EventsScreen({ navigation }) {
                   const categoryStyle = getCategoryStyle(event.genre);
                   const participantCount = event.participants?.length || 0;
                   const progress = (participantCount / event.capacity) * 100;
-                  // FIX: Use optional chaining (?.) to prevent crash if user is null.
                   const isUserJoined = event.participants?.includes(user?.uid);
                   const isCreator = event.creatorId === user?.uid;
-                  
+
                   return (
                     <View key={event.id} style={styles.eventCard}>
                       <View style={styles.eventCardHeader}>
@@ -320,7 +333,8 @@ export default function EventsScreen({ navigation }) {
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.modalContent} showsVerticalScrollIndicator={false}>
-              <View style={styles.inputGroup}>
+               {/* Modal form inputs are unchanged */}
+               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>Event Name *</Text>
                 <TextInput style={styles.textInput} placeholder="Give your event a catchy name" value={eventName} onChangeText={setEventName} />
               </View>
@@ -376,8 +390,13 @@ export default function EventsScreen({ navigation }) {
               </View>
             </ScrollView>
             <View style={styles.modalFooter}>
-              <TouchableOpacity style={[styles.createEventButton, isSubmitting && styles.createEventButtonDisabled]} onPress={handleCreateEvent} disabled={isSubmitting}>
-                {isSubmitting ? <ActivityIndicator color="white" size="small" /> : <><PlusCircle size={18} color="white" /><Text style={styles.createEventButtonText}>Create Event</Text></>}
+              <TouchableOpacity onPress={handleCreateEvent} disabled={isSubmitting} style={styles.createEventButton}>
+                <LinearGradient
+                    colors={isSubmitting ? ['#9CA3AF', '#6B7280'] : ['#10B981', '#059669']}
+                    style={styles.createEventButtonGradient}
+                >
+                    {isSubmitting ? <ActivityIndicator color="white" size="small" /> : <><PlusCircle size={18} color="white" /><Text style={styles.createEventButtonText}>Create Event</Text></>}
+                </LinearGradient>
               </TouchableOpacity>
             </View>
           </View>
@@ -394,8 +413,8 @@ export default function EventsScreen({ navigation }) {
         />
       )}
 
-      {/* Join Event Modal */}
-      <Modal visible={joinModalVisible} animationType="slide" transparent={true}>
+      {/* Join Event Modal is unchanged */}
+       <Modal visible={joinModalVisible} animationType="slide" transparent={true}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
@@ -426,27 +445,27 @@ export default function EventsScreen({ navigation }) {
   );
 }
 
-// STYLES (remain unchanged)
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F9FAFB' },
     loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F9FAFB' },
     loadingText: { marginTop: 16, fontSize: 16, color: '#6B7280', fontWeight: '500' },
-    customHeader: { backgroundColor: '#10B981', paddingTop: 50, paddingBottom: 30, paddingHorizontal: 24 },
-    headerContent: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-    headerLeft: { flex: 1 },
-    headerTitle: { fontSize: 28, fontWeight: 'bold', color: 'white', marginBottom: 4 },
-    headerSubtitle: { fontSize: 16, color: 'rgba(255, 255, 255, 0.8)' },
-    eventCountBadge: { backgroundColor: 'rgba(255, 255, 255, 0.2)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, alignItems: 'center' },
-    eventCountText: { fontSize: 24, fontWeight: 'bold', color: 'white' },
-    eventCountLabel: { fontSize: 12, color: 'rgba(255, 255, 255, 0.8)', marginTop: 2 },
+    header: { paddingTop: 50, paddingBottom: 24, paddingHorizontal: 20, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, shadowColor: '#10B981', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 16, elevation: 10 },
+    headerContent: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+    headerText: { flex: 1 },
+    headerTitle: { fontSize: 28, fontWeight: 'bold', color: 'white', marginBottom: 4, letterSpacing: 1, textShadowColor: 'rgba(0, 0, 0, 0.2)', textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 2 },
+    headerSubtitle: { fontSize: 16, color: 'rgba(255, 255, 255, 0.9)', fontWeight: '500' },
+    headerStats: { alignItems: 'center' },
+    statItem: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255, 255, 255, 0.2)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, gap: 6 },
+    statText: { color: 'white', fontWeight: '700', fontSize: 14 },
     scrollContainer: { flex: 1 },
     heroSection: { alignItems: 'center', backgroundColor: 'white', margin: 24, borderRadius: 20, padding: 24, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 12, elevation: 5 },
     heroTitle: { fontSize: 24, fontWeight: 'bold', color: '#1F2937', marginBottom: 8, textAlign: 'center' },
     heroSubtitle: { fontSize: 16, color: '#6B7280', textAlign: 'center', lineHeight: 22, maxWidth: 280, marginBottom: 24 },
     actionButtonsContainer: { flexDirection: 'row', gap: 12, width: '100%' },
-    primaryButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#10B981', paddingVertical: 16, borderRadius: 12 },
-    secondaryButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 16, borderRadius: 12, borderWidth: 2, borderColor: '#E5E7EB' },
+    primaryButton: { flex: 1, shadowColor: '#10B981', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 5, borderRadius: 12 },
+    primaryButtonGradient: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 16, borderRadius: 12 },
     primaryButtonText: { color: 'white', fontSize: 16, fontWeight: '600' },
+    secondaryButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 12, borderWidth: 2, borderColor: '#E5E7EB', backgroundColor: 'white' },
     secondaryButtonText: { color: '#374151', fontSize: 16, fontWeight: '600' },
     eventsSection: { paddingHorizontal: 24, paddingBottom: 24 },
     sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
@@ -498,8 +517,8 @@ const styles = StyleSheet.create({
     genreLabelSelected: { color: '#10B981' },
     genreDescription: { fontSize: 12, color: '#9CA3AF' },
     modalFooter: { paddingHorizontal: 24, paddingTop: 16 },
-    createEventButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#10B981', padding: 16, borderRadius: 12, gap: 8 },
-    createEventButtonDisabled: { backgroundColor: '#9CA3AF' },
+    createEventButton: { borderRadius: 12, shadowColor: '#10B981', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4, elevation: 3 },
+    createEventButtonGradient: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 16, borderRadius: 12, gap: 8 },
     createEventButtonText: { color: 'white', fontSize: 16, fontWeight: 'bold' },
     modalEmptyState: { alignItems: 'center', paddingVertical: 40 },
     modalEmptyTitle: { marginTop: 16, fontSize: 18, fontWeight: '600', color: '#374151' },
@@ -514,7 +533,8 @@ const styles = StyleSheet.create({
     browseEventFooter: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     browseProgressContainer: { flex: 1, height: 8, backgroundColor: '#E5E7EB', borderRadius: 4, overflow: 'hidden' },
     browseProgressBar: { height: '100%', backgroundColor: '#10B981', borderRadius: 4 },
-    browseJoinButton: { backgroundColor: '#10B981', paddingHorizontal: 20, paddingVertical: 10, borderRadius: 8 },
-    browseJoinButtonDisabled: { backgroundColor: '#D1D5DB' },
+    browseJoinButton: { borderRadius: 8, shadowColor: '#10B981', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4, elevation: 3 },
+    browseJoinButtonDisabled: { shadowOpacity: 0, elevation: 0 },
+    browseJoinButtonGradient: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
     browseJoinButtonText: { color: 'white', fontWeight: 'bold' },
 });

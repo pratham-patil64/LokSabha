@@ -16,7 +16,8 @@ import MapView, { Marker } from 'react-native-maps';
 import { collection, query, orderBy, onSnapshot, doc, updateDoc, arrayUnion, arrayRemove, increment } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { AuthContext } from '../context/AuthContext';
-import { Plus, MessageSquare, MapPin, Clock, Heart, Share2, Users, TrendingUp, Award, Eye } from 'lucide-react-native';
+// MODIFICATION: 'Eye' icon has been removed from the import list
+import { Plus, MessageSquare, MapPin, Clock, Heart, Share2, Users, TrendingUp, Award } from 'lucide-react-native';
 
 const { width } = Dimensions.get('window');
 
@@ -235,11 +236,9 @@ const PostCard = ({ item, user, navigation, onJoinComplaint }) => {
             <MessageSquare size={20} color="#6B7280" />
             <Text style={styles.actionText}>{item.commentCount || 0}</Text>
           </TouchableOpacity>
+          
+          {/* --- MODIFICATION: The TouchableOpacity for the view count has been removed. --- */}
 
-          <TouchableOpacity style={styles.actionButton}>
-            <Eye size={20} color="#6B7280" />
-            <Text style={styles.actionText}>{Math.floor(Math.random() * 50) + 10}</Text>
-          </TouchableOpacity>
         </View>
         
         {item.linkedComplaintId && !isOwnPost && (

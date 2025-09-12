@@ -8,9 +8,10 @@ import {
   Image,
   ActivityIndicator,
   Alert,
-  Modal // Import Modal
+  Modal
 } from 'react-native';
 import { collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
+import { LinearGradient } from 'expo-linear-gradient';
 import { AuthContext } from '../context/AuthContext';
 import { db } from '../../firebase';
 import i18n from '../../i18n';
@@ -22,7 +23,7 @@ import {
   Phone,
   MessageSquare,
   Clock,
-  Globe // Import Globe icon
+  Globe
 } from 'lucide-react-native';
 
 export default function ProfileScreen({ navigation }) {
@@ -30,12 +31,12 @@ export default function ProfileScreen({ navigation }) {
 
   const [myComplaints, setMyComplaints] = useState([]);
   const [myPosts, setMyPosts] = useState([]);
+  // --- MODIFICATION: New state for joined complaints ---
+  const [joinedComplaints, setJoinedComplaints] = useState([]);
   const [stats, setStats] = useState({ filed: 0, resolved: 0, points: 0 });
   const [level, setLevel] = useState({ number: 1, title: 'Civic Starter' });
   const [loading, setLoading] = useState(true);
   const [currentLocale, setCurrentLocale] = useState(i18n.locale);
-  
-  // New state to control the language modal visibility
   const [languageModalVisible, setLanguageModalVisible] = useState(false);
 
   const changeLanguage = (locale) => {
@@ -54,6 +55,7 @@ export default function ProfileScreen({ navigation }) {
       return;
     }
     setLoading(true);
+    // Fetch Complaints created by user
     const complaintsQuery = query(
       collection(db, 'complaints'),
       where('userId', '==', user.uid),
@@ -73,6 +75,8 @@ export default function ProfileScreen({ navigation }) {
       setLevel(calculateLevel(totalPoints));
       setLoading(false);
     });
+
+    // Fetch Posts created by user
     const postsQuery = query(
       collection(db, 'community_posts'),
       where('userId', '==', user.uid),
@@ -81,9 +85,23 @@ export default function ProfileScreen({ navigation }) {
     const unsubscribePosts = onSnapshot(postsQuery, (querySnapshot) => {
       setMyPosts(querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
     });
+    
+    // --- MODIFICATION: New query to fetch complaints joined by the user ---
+    const joinedComplaintsQuery = query(
+      collection(db, 'complaints'),
+      where('supporters', 'array-contains', user.uid)
+    );
+    const unsubscribeJoined = onSnapshot(joinedComplaintsQuery, (snapshot) => {
+      const joinedData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      // Filter out complaints the user created to avoid showing them in both lists
+      const filteredJoinedData = joinedData.filter(jc => jc.userId !== user.uid);
+      setJoinedComplaints(filteredJoinedData);
+    });
+
     return () => {
       unsubscribeComplaints();
       unsubscribePosts();
+      unsubscribeJoined(); // Unsubscribe from the new listener
     };
   }, [user]);
 
@@ -118,7 +136,7 @@ export default function ProfileScreen({ navigation }) {
   if (loading) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F9FAFB' }}>
-        <ActivityIndicator size="large" color="#8B5CF6" />
+        <ActivityIndicator size="large" color="#10B981" />
       </View>
     );
   }
@@ -137,13 +155,15 @@ export default function ProfileScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <LinearGradient
+        colors={['#10B981', '#059669', '#047857']}
+        style={styles.header}
+      >
         <View style={styles.headerContent}>
           <View>
             <Text style={styles.headerTitle}>{i18n.t('profileTitle')}</Text>
             <Text style={styles.headerSubtitle}>{level.title} - Level {level.number}</Text>
           </View>
-          {/* --- MODIFICATION: Header actions with Globe Icon --- */}
           <View style={styles.headerActions}>
             <TouchableOpacity onPress={() => setLanguageModalVisible(true)} style={styles.headerButton}>
               <Globe size={20} color="white" />
@@ -172,7 +192,7 @@ export default function ProfileScreen({ navigation }) {
             </View>
           </View>
         </View>
-      </View>
+      </LinearGradient>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.section}>
@@ -189,8 +209,6 @@ export default function ProfileScreen({ navigation }) {
             ))}
           </View>
         </View>
-
-        {/* --- MODIFICATION: Language section removed from here --- */}
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{i18n.t('myComplaints')}</Text>
@@ -227,6 +245,44 @@ export default function ProfileScreen({ navigation }) {
             )}
           </View>
         </View>
+
+        {/* --- MODIFICATION: New "Joined Complaints" section --- */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{i18n.t('joinedComplaints')}</Text>
+          <View style={styles.listContainer}>
+            {joinedComplaints.length > 0 ? joinedComplaints.map((item) => {
+              const statusStyle = getStatusStyle(item.status);
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  style={styles.listItemCard}
+                  onPress={() => navigation.navigate('ComplaintDetailModal', { complaint: item })}
+                >
+                  {item.imageUrl && (
+                    <Image source={{ uri: item.imageUrl }} style={styles.itemImage} />
+                  )}
+                  <View style={styles.listItemContent}>
+                    <Text style={styles.itemTitle} numberOfLines={2}>{item.description}</Text>
+                    <View style={styles.itemMeta}>
+                      <View style={styles.itemMetaLeft}>
+                        <Clock size={12} color="#6B7280" />
+                        <Text style={styles.itemDate}>{getTimeAgo(item.createdAt)}</Text>
+                      </View>
+                      <View style={[styles.itemStatus, { backgroundColor: statusStyle.bg }]}>
+                        <Text style={[styles.itemStatusText, { color: statusStyle.text }]}>
+                          {item.status}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              );
+            }) : (
+              <Text style={styles.emptyListText}>{i18n.t('noJoinedComplaints')}</Text>
+            )}
+          </View>
+        </View>
+
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>{i18n.t('myPosts')}</Text>
           <View style={styles.listContainer}>
@@ -249,7 +305,6 @@ export default function ProfileScreen({ navigation }) {
         </View>
       </ScrollView>
 
-      {/* --- NEW: Language Selection Modal --- */}
       <Modal
         animationType="fade"
         transparent={true}
@@ -289,7 +344,6 @@ export default function ProfileScreen({ navigation }) {
             </View>
         </TouchableOpacity>
       </Modal>
-
     </View>
   );
 }
@@ -297,15 +351,19 @@ export default function ProfileScreen({ navigation }) {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F9FAFB',
+        backgroundColor: '#F8FAFC',
     },
     header: {
-        backgroundColor: '#8B5CF6',
         paddingHorizontal: 24,
         paddingVertical: 32,
         paddingTop: 48,
-        borderBottomLeftRadius: 24,
-        borderBottomRightRadius: 24,
+        borderBottomLeftRadius: 28,
+        borderBottomRightRadius: 28,
+        shadowColor: '#10B981',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.15,
+        shadowRadius: 16,
+        elevation: 10,
     },
     headerContent: {
         flexDirection: 'row',
@@ -326,12 +384,12 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     headerTitle: {
-        fontSize: 20,
+        fontSize: 28,
         fontWeight: 'bold',
         color: 'white',
     },
     headerSubtitle: {
-        fontSize: 14,
+        fontSize: 16,
         color: 'rgba(255, 255, 255, 0.9)',
         marginTop: 4,
     },
@@ -347,11 +405,13 @@ const styles = StyleSheet.create({
     profileAvatar: {
         width: 64,
         height: 64,
-        backgroundColor: '#F59E0B',
+        backgroundColor: '#10B981',
         borderRadius: 32,
         alignItems: 'center',
         justifyContent: 'center',
         marginRight: 16,
+        borderWidth: 2,
+        borderColor: 'rgba(255, 255, 255, 0.5)',
     },
     profileAvatarText: {
         color: 'white',
@@ -390,8 +450,8 @@ const styles = StyleSheet.create({
         marginBottom: 32,
     },
     sectionTitle: {
-        fontSize: 18,
-        fontWeight: '600',
+        fontSize: 20,
+        fontWeight: '700',
         color: '#1F2937',
         marginBottom: 16,
     },
@@ -402,14 +462,14 @@ const styles = StyleSheet.create({
     statCard: {
         flex: 1,
         backgroundColor: 'white',
-        borderRadius: 16,
+        borderRadius: 20,
         padding: 16,
         alignItems: 'center',
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 2,
+        shadowOpacity: 0.08,
+        shadowRadius: 10,
+        elevation: 6,
     },
     statIcon: {
         width: 48,
@@ -432,16 +492,16 @@ const styles = StyleSheet.create({
         lineHeight: 16,
     },
     listContainer: {
-        gap: 12,
+        gap: 16,
     },
     listItemCard: {
         backgroundColor: 'white',
-        borderRadius: 12,
+        borderRadius: 20,
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 2,
-        elevation: 1,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.08,
+        shadowRadius: 12,
+        elevation: 6,
         overflow: 'hidden',
     },
     itemImage: {
@@ -450,18 +510,20 @@ const styles = StyleSheet.create({
         backgroundColor: '#F3F4F6',
     },
     listItemContent: {
-        padding: 12,
+        padding: 16,
     },
     itemTitle: {
         fontSize: 14,
         fontWeight: '500',
         color: '#1F2937',
         marginBottom: 8,
+        lineHeight: 20,
     },
     itemMeta: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
+        marginTop: 4,
     },
     itemMetaLeft: {
         flexDirection: 'row',
@@ -479,15 +541,15 @@ const styles = StyleSheet.create({
     },
     itemStatusText: {
         fontSize: 10,
-        fontWeight: '500',
+        fontWeight: '600',
         textTransform: 'capitalize',
     },
     emptyListText: {
         textAlign: 'center',
         color: '#6B7280',
         marginTop: 16,
+        padding: 20,
     },
-    // Styles for the new Modal
     modalOverlay: {
         flex: 1,
         backgroundColor: 'rgba(0, 0, 0, 0.5)',
@@ -524,7 +586,7 @@ const styles = StyleSheet.create({
         textAlign: 'center',
     },
     modalOptionTextActive: {
-        color: '#8B5CF6',
+        color: '#10B981',
         fontWeight: '700',
     },
     modalCancelButton: {
