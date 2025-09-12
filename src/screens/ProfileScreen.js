@@ -1,9 +1,9 @@
 import React, { useContext, useState, useEffect } from 'react';
-import { 
-  View, 
-  Text, 
-  TouchableOpacity, 
-  ScrollView, 
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
   StyleSheet,
   Image,
   ActivityIndicator
@@ -11,11 +11,11 @@ import {
 import { collection, query, where, onSnapshot, orderBy } from 'firebase/firestore';
 import { AuthContext } from '../context/AuthContext';
 import { db } from '../../firebase';
-import { 
-  LogOut, 
-  AlertTriangle, 
-  CheckCircle2, 
-  Star, 
+import {
+  LogOut,
+  AlertTriangle,
+  CheckCircle2,
+  Star,
   Phone,
   MessageSquare,
   Clock
@@ -23,7 +23,7 @@ import {
 
 export default function ProfileScreen({ navigation }) {
   const { user, logout } = useContext(AuthContext);
-  
+
   const [myComplaints, setMyComplaints] = useState([]);
   const [myPosts, setMyPosts] = useState([]);
   const [stats, setStats] = useState({ filed: 0, resolved: 0, points: 0 });
@@ -32,20 +32,15 @@ export default function ProfileScreen({ navigation }) {
 
   // Fetch user-specific data from Firestore
   useEffect(() => {
-    // --- FIX START ---
-    // If there is no user, clear all related state and stop the effect.
-    // This prevents a crash on logout when the user object becomes null.
     if (!user?.uid) {
       setMyComplaints([]);
       setMyPosts([]);
       setStats({ filed: 0, resolved: 0, points: 0 });
       setLevel({ number: 1, title: 'Civic Starter' });
       setLoading(false);
-      return; // Stop execution of the hook.
+      return;
     }
-    // --- FIX END ---
 
-    // Set loading to true when we start fetching data for a valid user
     setLoading(true);
 
     // --- 1. Fetch Complaints and Calculate Stats ---
@@ -66,7 +61,7 @@ export default function ProfileScreen({ navigation }) {
 
       const filedCount = querySnapshot.size;
       const totalPoints = (filedCount * 5) + (resolvedCount * 10);
-      
+
       setMyComplaints(complaintsData);
       setStats({ filed: filedCount, resolved: resolvedCount, points: totalPoints });
       setLevel(calculateLevel(totalPoints));
@@ -201,7 +196,14 @@ export default function ProfileScreen({ navigation }) {
             {myComplaints.length > 0 ? myComplaints.map((item) => {
               const statusStyle = getStatusStyle(item.status);
               return (
-                <View key={item.id} style={styles.listItemCard}>
+                // --- MODIFICATION START ---
+                // The View component was replaced with a TouchableOpacity to make it pressable.
+                // The onPress prop navigates to the detail modal, passing the complaint data.
+                <TouchableOpacity
+                  key={item.id}
+                  style={styles.listItemCard}
+                  onPress={() => navigation.navigate('ComplaintDetailModal', { complaint: item })}
+                >
                   {item.imageUrl && (
                     <Image source={{ uri: item.imageUrl }} style={styles.itemImage} />
                   )}
@@ -219,7 +221,8 @@ export default function ProfileScreen({ navigation }) {
                       </View>
                     </View>
                   </View>
-                </View>
+                </TouchableOpacity>
+                // --- MODIFICATION END ---
               );
             }) : (
               <Text style={styles.emptyListText}>You haven't filed any complaints yet.</Text>
@@ -248,7 +251,7 @@ export default function ProfileScreen({ navigation }) {
             )}
           </View>
         </View>
-        
+
       </ScrollView>
     </View>
   );

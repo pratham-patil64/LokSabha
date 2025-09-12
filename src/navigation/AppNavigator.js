@@ -16,11 +16,14 @@ import ProfileScreen from "../screens/ProfileScreen";
 import EventsScreen from "../screens/EventsScreen";
 import CreatePostScreen from '../screens/CreatePostScreen'; 
 import PostDetailScreen from '../screens/PostDetailScreen';
+// --- (1) IMPORT THE NEW MODAL SCREEN ---
+import ComplaintDetailModal from '../screens/ComplaintDetailModal';
 
 const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
 
 function HomeTabs() {
+  // ... (No changes here)
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -65,12 +68,44 @@ export default function AppNavigator() {
   return (
     <NavigationContainer>
       {user ? (
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="Main" component={HomeTabs} />
-          <Stack.Screen name="Complaint" component={ComplaintScreen} />
-          <Stack.Screen name="ToiletTracker" component={ToiletTrackerScreen} />
-          <Stack.Screen name="CreatePost" component={CreatePostScreen} />
-          <Stack.Screen name="PostDetail" component={PostDetailScreen} />
+        // --- (2) MODIFY THE MAIN STACK NAVIGATOR ---
+        <Stack.Navigator>
+          {/* Keep the main tab navigator and other screens with no header */}
+          <Stack.Screen 
+            name="Main" 
+            component={HomeTabs} 
+            options={{ headerShown: false }} 
+          />
+          <Stack.Screen 
+            name="Complaint" 
+            component={ComplaintScreen} 
+            options={{ headerShown: false }} 
+          />
+          <Stack.Screen 
+            name="ToiletTracker" 
+            component={ToiletTrackerScreen} 
+            options={{ headerShown: false }} 
+          />
+          <Stack.Screen 
+            name="CreatePost" 
+            component={CreatePostScreen} 
+            options={{ headerShown: false }} 
+          />
+          <Stack.Screen 
+            name="PostDetail" 
+            component={PostDetailScreen} 
+            options={{ headerShown: false }} 
+          />
+
+          {/* Add the new modal screen with modal presentation */}
+          <Stack.Screen
+            name="ComplaintDetailModal"
+            component={ComplaintDetailModal}
+            options={{
+              headerShown: false,
+              presentation: 'modal', // This makes it a pop-up
+            }}
+          />
         </Stack.Navigator>
       ) : (
         <Stack.Navigator screenOptions={{ headerShown: false }}>

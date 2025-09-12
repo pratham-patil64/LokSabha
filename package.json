@@ -29,8 +29,7 @@
     "react-native-reanimated": "~3.17.4",
     "react-native-safe-area-context": "5.4.0",
     "react-native-screens": "~4.11.1",
-    "uuid": "^8.3.2",
-    "expo-linear-gradient": "~14.1.5"
+    "uuid": "^8.3.2"
   },
   "devDependencies": {
     "@babel/core": "^7.20.0"
